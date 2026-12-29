@@ -131,16 +131,34 @@ def main():
     cache.mkdir(parents=True, exist_ok=True)
     scratch = build_root / "swiftpm"
     run(["swift", "--version"], env)
-    graph_output = run(["swift", "package", "--scratch-path", scratch, "--cache-path", cache,
-         "-Xswiftc", "-module-cache-path", "-Xswiftc", env["SWIFTPM_MODULECACHE_OVERRIDE"],
-         "-Xswiftc", "-warnings-as-errors", "dump-symbol-graph",
-         "--minimum-access-level", "public"], env, capture=True)
-    print(graph_output, end="")
-    destinations = re.findall(r"^Files written to (.+)$", graph_output, re.M)
-    require(len(destinations) == 1, f"Expected one exported graph directory: {graph_output}")
-    graph_directory = Path(destinations[0]).resolve()
-    require(scratch.resolve() in graph_directory.parents, f"Graph outside scratch directory: {graph_directory}")
-    require((graph_directory / "SpecificationTrace.symbols.json").is_file(), f"Missing graph: {graph_directory}")
+    build_options = ["--scratch-path", scratch, "--cache-path", cache,
+                     "-Xswiftc", "-module-cache-path",
+                     "-Xswiftc", env["SWIFTPM_MODULECACHE_OVERRIDE"],
+                     "-Xswiftc", "-warnings-as-errors", "--target", MODULE]
+    run(["swift", "build", *build_options], env)
+    binary_path = Path(run(["swift", "build", *build_options, "--show-bin-path"],
+                           env, capture=True).strip()).resolve()
+    require(scratch.resolve() in binary_path.parents, f"Products outside scratch directory: {binary_path}")
+    # SwiftPM's native and Swift Build engines use different module locations.
+    imports = [binary_path / "Modules", binary_path]
+    require(any((path / f"{MODULE}.swiftmodule").exists() for path in imports),
+            f"Missing built public module under {binary_path}")
+    target = json.loads(run(["swiftc", "-print-target-info"], env, capture=True))["target"]["triple"]
+    sdk = run(["xcrun", "--sdk", "macosx", "--show-sdk-path"], env, capture=True).strip()
+    graph_directory = build_root / "symbolgraph"
+    graph_directory.mkdir()
+    run(["swift", "symbolgraph-extract", "-module-name", MODULE,
+         "-target", target, "-sdk", sdk,
+         "-I", imports[0], "-I", imports[1],
+         "-module-cache-path", env["SWIFTPM_MODULECACHE_OVERRIDE"],
+         "-minimum-access-level", "public", "-output-dir", graph_directory], env)
+    require((graph_directory / f"{MODULE}.symbols.json").is_file(), f"Missing graph: {graph_directory}")
+    for graph_file in graph_directory.glob("*.symbols.json"):
+        graph = json.loads(graph_file.read_text())
+        require(graph["module"]["name"] == MODULE, f"Unexpected graph module: {graph_file}")
+        require(graph["symbols"] and all(symbol["accessLevel"] in {"public", "open"}
+                                        for symbol in graph["symbols"]),
+                f"Expected a nonempty public symbol graph: {graph_file}")
     site = build_root / "site"
     docc = run(["xcrun", "--find", "docc"], env, capture=True).strip()
     run([docc, "convert", CATALOG, "--additional-symbol-graph-dir", graph_directory,

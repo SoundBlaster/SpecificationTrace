@@ -76,7 +76,8 @@ python3 scripts/build-documentation.py \
   --cache-path "${TMPDIR:-/tmp}/specificationtrace-swiftpm-cache"
 ```
 
-The script uses `swift package dump-symbol-graph`, then the toolchain's
+The script builds only `--target SpecificationTrace` and extracts that module's
+public graph with `swift symbolgraph-extract`, then runs the toolchain's
 `docc convert --warnings-as-errors --transform-for-static-hosting
 --hosting-base-path SpecificationTrace`. It verifies rendered local topic
 links, routes, and static resource paths, then compiles and runs every Swift
