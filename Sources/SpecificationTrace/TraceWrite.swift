@@ -1,10 +1,16 @@
 /// Reasons a diagnostic endpoint is unavailable. The producer keeps its own result.
 public enum TraceLoss: Sendable, Hashable {
+    /// Recording and the write API's projection autoclosures were skipped.
     case disabled
+    /// The owning session is frozen. This attempt does not change its counters.
     case closed
+    /// The session has no slot for a new point or span.
     case capacity
+    /// An owner, reference, lifecycle state, or supplied timeline mark was invalid.
     case invalidReference
+    /// An integration's diagnostic endpoint is unavailable; sessions do not emit this case.
     case missing
+    /// An explicit predecessor exists but has no recorded endpoint yet.
     case incomplete
 }
 

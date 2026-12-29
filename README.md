@@ -49,5 +49,52 @@ positioned entries from one timeline. An adapter can mirror a mark from
 that timeline once via `at:`. A display position reconstructed from numbers
 has no recording authority.
 
-Run `swift test -j 4`. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for terms
-and source origins.
+## Documentation
+
+The DocC catalog includes a guided first operation and focused articles:
+
+- [Record your first operation](Sources/SpecificationTrace/Documentation.docc/GettingStarted.md)
+- [Distinguish occurrences and follow links](Sources/SpecificationTrace/Documentation.docc/IdentityAndLinks.md)
+- [Observe overlapping work](Sources/SpecificationTrace/Documentation.docc/SpansAndConcurrency.md)
+- [Recognize missing observations](Sources/SpecificationTrace/Documentation.docc/LossAndClosure.md)
+- [Keep native histories and shared diagnostics distinct](Sources/SpecificationTrace/Documentation.docc/LegacyAdapters.md)
+- [Define diagnostic claims and privacy boundaries](Sources/SpecificationTrace/Documentation.docc/ClaimsAndPrivacy.md)
+
+### Build locally
+
+Use macOS with a Swift 6.1-or-later Xcode toolchain that supplies `docc` through
+`xcrun`, and Python 3.9 or later. No DocC plugin or package dependency is needed.
+Choose a new or empty output directory outside the checkout. All generated
+SwiftPM products, temporary files, and module caches go there. The script refuses
+nonempty output directories and never removes existing files. Set `TMPDIR` to
+your preferred output volume before using `mktemp` if needed.
+
+```sh
+BUILD_ROOT="$(mktemp -d)"
+python3 scripts/build-documentation.py \
+  --build-root "$BUILD_ROOT" \
+  --cache-path "${TMPDIR:-/tmp}/specificationtrace-swiftpm-cache"
+```
+
+The script builds only `--target SpecificationTrace` and extracts that module's
+public graph with `swift symbolgraph-extract`, then runs the toolchain's
+`docc convert --warnings-as-errors --transform-for-static-hosting
+--hosting-base-path SpecificationTrace`. It verifies rendered local topic
+links, routes, and static resource paths, then compiles and runs every Swift
+code block in this README and the catalog as separate public-module consumers.
+The package manifest remains unchanged and has zero SwiftPM dependencies.
+
+The resulting `site` directory is a static Pages artifact. To preview its
+`/SpecificationTrace/` base path, create a separate preview root and place a
+symlink named `SpecificationTrace` there pointing to the generated `site`.
+Serve that preview root with `python3 -m http.server 8000 --directory <preview-root>`
+and open `http://localhost:8000/SpecificationTrace/`.
+
+The documentation workflow builds and verifies pull requests. Only `main`
+pushes or a manual run on `main` can upload and deploy the Pages artifact;
+deployment permissions are confined to the deploy job. Publishing also requires
+the repository's Pages source to be configured for GitHub Actions. A successful
+local or PR build alone does not establish that a public site is deployed.
+
+Run `swift test -j 4` for library tests. See [LICENSE](LICENSE) and
+[NOTICE](NOTICE) for terms and source origins.
