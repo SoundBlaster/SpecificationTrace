@@ -1,0 +1,13 @@
+name: Swift tests
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test -j 4 -Xswiftc -warnings-as-errors
